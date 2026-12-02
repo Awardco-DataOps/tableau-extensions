@@ -11,13 +11,23 @@
 (function () {
   "use strict";
 
-  // Leave SHEET null to auto-discover the worksheet holding the narrative.
-  var SHEET = null;
+  // Name of the worksheet holding the narrative. Pinning this matters for
+  // performance: without it we have to call getSummaryDataAsync on every
+  // worksheet on the dashboard until one yields a narrative. Set to null to
+  // fall back to scanning (slow, but survives a sheet rename).
+  var SHEET = "Alert (2)";
   var FIELD_HINT = /narrative|alert label|alert/i;
   var TITLE = "AI Alert Narrative";
 
+  // Changing an account fires several events in quick succession (one filter
+  // change cascades). Coalesce them into a single fetch.
+  var DEBOUNCE_MS = 200;
+
   var statusEl = document.getElementById("status");
   var outEl = document.getElementById("out");
+  var timer = null;
+  var seq = 0;          // discards responses that arrive out of order
+  var lastText = null;  // skips redundant re-renders
 
   function say(msg, isErr) {
     statusEl.textContent = msg || "";
@@ -50,40 +60,70 @@
       });
   }
 
-  function refresh(sheets) {
-    var targets = SHEET
-      ? sheets.filter(function (w) { return w.name === SHEET; })
-      : sheets;
-
-    return targets.reduce(function (chain, ws) {
+  // One call when the sheet is pinned; a sequential scan only as a fallback.
+  function fetchNarrative(sheets, pinned) {
+    if (pinned) return readSheet(pinned).catch(function () { return null; });
+    return sheets.reduce(function (chain, ws) {
       return chain.then(function (found) {
-        if (found) return found;
-        return readSheet(ws).catch(function () { return null; });
+        return found || readSheet(ws).catch(function () { return null; });
       });
-    }, Promise.resolve(null))
-    .then(function (text) {
-      if (!text || !text.trim() || text.trim() === "-") {
-        outEl.innerHTML = "";
-        say("No alert for the current selection.");
-        return;
-      }
-      say("");
-      outEl.innerHTML = '<h2 class="panel-title">' + AlertFormat.esc(TITLE) + "</h2>"
-                      + AlertFormat.render(text);
+    }, Promise.resolve(null));
+  }
+
+  function render(text) {
+    if (!text || !text.trim() || text.trim() === "-") {
+      if (lastText === null) return;          // already showing the empty state
+      lastText = null;
+      outEl.innerHTML = "";
+      say("No alert for the current selection.");
+      return;
+    }
+    if (text === lastText) return;            // nothing changed, skip the DOM work
+    lastText = text;
+    say("");
+    outEl.innerHTML = '<h2 class="panel-title">' + AlertFormat.esc(TITLE) + "</h2>"
+                    + AlertFormat.render(text);
+  }
+
+  function refresh(sheets, pinned) {
+    var mine = ++seq;
+    return fetchNarrative(sheets, pinned).then(function (text) {
+      if (mine !== seq) return;               // a newer request superseded this one
+      render(text);
     });
+  }
+
+  function schedule(sheets, pinned) {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(function () { refresh(sheets, pinned); }, DEBOUNCE_MS);
   }
 
   tableau.extensions.initializeAsync().then(function () {
     var sheets = tableau.extensions.dashboardContent.dashboard.worksheets;
+    var pinned = null;
 
-    sheets.forEach(function (ws) {
+    if (SHEET) {
+      for (var i = 0; i < sheets.length; i++) {
+        if (sheets[i].name === SHEET) { pinned = sheets[i]; break; }
+      }
+      if (!pinned) {
+        console.warn('AlertFormatter: worksheet "' + SHEET +
+                     '" not found — falling back to scanning every sheet.');
+      }
+    }
+
+    // Listen only on the sheet we actually read. Subscribing to all of them
+    // multiplied every interaction by the worksheet count.
+    var watched = pinned ? [pinned] : sheets;
+    watched.forEach(function (ws) {
       [tableau.TableauEventType.FilterChanged,
        tableau.TableauEventType.MarkSelectionChanged].forEach(function (evt) {
-        try { ws.addEventListener(evt, function () { refresh(sheets); }); } catch (e) {}
+        try { ws.addEventListener(evt, function () { schedule(sheets, pinned); }); }
+        catch (e) {}
       });
     });
 
-    return refresh(sheets);
+    return refresh(sheets, pinned);
   }).catch(function (err) {
     say("Extension error: " + (err && err.message ? err.message : err), true);
   });
