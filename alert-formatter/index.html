@@ -1,0 +1,91 @@
+<meta charset="utf-8">
+<title>AI Alert Formatter</title>
+<link rel="stylesheet" href="./styles.css">
+<script src="../shared/tableau.extensions.1.latest.js"></script>
+<script src="./render.js"></script>
+
+<div id="status">Connecting to Tableau…</div>
+<div id="out"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Leave SHEET null to auto-discover the worksheet holding the narrative.
+  var SHEET = null;
+  var FIELD_HINT = /narrative|alert label|alert/i;
+  var TITLE = "AI Alert Narrative";
+
+  var statusEl = document.getElementById("status");
+  var outEl = document.getElementById("out");
+
+  function say(msg, isErr) {
+    statusEl.textContent = msg || "";
+    statusEl.className = isErr ? "err" : "";
+    statusEl.style.display = msg ? "block" : "none";
+  }
+
+  function pickColumn(cols) {
+    for (var i = 0; i < cols.length; i++) {
+      if (FIELD_HINT.test(cols[i].fieldName)) return i;
+    }
+    return -1;
+  }
+
+  function longest(values) {
+    var best = "";
+    values.forEach(function (v) { if (v && v.length > best.length) best = v; });
+    return best;
+  }
+
+  function readSheet(ws) {
+    return ws.getSummaryDataAsync({ maxRows: 200, ignoreSelection: false })
+      .then(function (data) {
+        var idx = pickColumn(data.columns);
+        if (idx === -1) return null;
+        return longest(data.data.map(function (row) {
+          var c = row[idx];
+          return c ? String(c.formattedValue || c.value || "") : "";
+        }));
+      });
+  }
+
+  function refresh(sheets) {
+    var targets = SHEET
+      ? sheets.filter(function (w) { return w.name === SHEET; })
+      : sheets;
+
+    return targets.reduce(function (chain, ws) {
+      return chain.then(function (found) {
+        if (found) return found;
+        return readSheet(ws).catch(function () { return null; });
+      });
+    }, Promise.resolve(null))
+    .then(function (text) {
+      if (!text || !text.trim() || text.trim() === "-") {
+        outEl.innerHTML = "";
+        say("No alert for the current selection.");
+        return;
+      }
+      say("");
+      outEl.innerHTML = '<h2 class="panel-title">' + AlertFormat.esc(TITLE) + "</h2>"
+                      + AlertFormat.render(text);
+    });
+  }
+
+  tableau.extensions.initializeAsync().then(function () {
+    var sheets = tableau.extensions.dashboardContent.dashboard.worksheets;
+
+    sheets.forEach(function (ws) {
+      [tableau.TableauEventType.FilterChanged,
+       tableau.TableauEventType.MarkSelectionChanged].forEach(function (evt) {
+        try { ws.addEventListener(evt, function () { refresh(sheets); }); } catch (e) {}
+      });
+    });
+
+    return refresh(sheets);
+  }).catch(function (err) {
+    say("Extension error: " + (err && err.message ? err.message : err), true);
+  });
+})();
+</script>

@@ -1,0 +1,63 @@
+<meta charset="utf-8">
+<title>Alert formatter — offline preview</title>
+<link rel="stylesheet" href="./styles.css">
+<script src="./render.js"></script>
+
+<div style="max-width:560px">
+  <h2 class="panel-title">AI Alert Narrative</h2>
+  <div id="out"></div>
+</div>
+
+<script id="sample" type="text/plain">
+FICTIONAL SAMPLE — not a real account. Used only to exercise the renderer.
+
+Northwind Example Co is at a score of 71.4 (red), with 5 of the last 8 weeks red. Its renewal is on 2027-03-31, 4 months away.
+
+**Summary**
+
+- On the most recent call, the team said adoption stalled after an internal reorg moved program ownership to a new department.
+- **Recognitions giving and receiving** are at 0.00% now, after weeks of typical activity. Points redemption is also 0.00%, below the healthy range.
+- The score is **red and recently turned red**, with 5 red weeks in a row, and it fell 7 points over the last 4 weeks.
+
+**Next steps**
+
+- Confirm who owns the program after the reorg and schedule a re-onboarding session.
+- Check whether the drop in recognitions lines up with the ownership change or with a configuration issue.
+
+**Score trend**
+
+It recently turned red, with 5 red weeks in a row. The score fell 7 points over the last 4 weeks.
+
+**Compared with healthy peers**
+
+Similar healthy accounts in the same account level:
+
+| Metric | Now | Healthy range | Median | Position |
+|---|---|---|---|---|
+| Engagement rate | 18.40% | 3.05% to 19.12% | 10.29% | Above range |
+| Recognitions giving rate | 0.00% | 0.44% to 5.38% | 2.20% | Below range |
+| Recognitions received rate | 0.00% | 2.92% to 15.38% | 7.40% | Below range |
+| Points redemption ratio | 0.00% | 3.72% to 11.17% | 6.78% | Below range |
+
+**What changed**
+
+- The recognitions giving rate (4-week average) has been at 0.00% for 5 weeks, after typically running about 3.10%.
+- The recognitions received rate has been at 0.00% for 5 weeks, after typically running about 9.80%.
+- The engagement rate (4-week average) fell from 28.90% 4 weeks ago to 18.40% now.
+- Weekly active users are somewhat higher than usual for this account, at 68 now against a recent average of 61.2.
+
+**Model breakdown**
+
+Over the last 4 weeks, the model's breakdown points to points redemption, engagement rate and the recognitions received rate pulling the score down. Weekly engaged users pushed it up slightly. This supports the findings above but does not prove the cause.
+
+**Recent calls**
+
+- The most recent conversation covered the reorg and its effect on program ownership. The team said they would nominate a new administrator.
+- Renewal and pricing: no changes requested. The current term runs to the renewal date above.
+- Agreed next steps: identify the new program owner, schedule re-onboarding, and review configuration before the next check-in.
+</script>
+
+<script>
+  document.getElementById("out").innerHTML =
+    AlertFormat.render(document.getElementById("sample").textContent);
+</script>

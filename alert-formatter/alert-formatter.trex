@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest manifest-version="0.1" xmlns="http://www.tableau.com/xml/extension_manifest">
+  <dashboard-extension id="com.awardco.bi.alert-formatter" extension-version="0.1.0">
+    <default-locale>en_US</default-locale>
+    <name resource-id="name" />
+    <description>Renders AI alert narratives with real markdown formatting</description>
+    <author name="Awardco BI" email="noreply@awardco.com" organization="Awardco" website="https://www.awardco.com" />
+    <min-api-version>1.4</min-api-version>
+    <source-location>
+      <url>http://localhost:8765/alert-formatter/index.html</url>
+    </source-location>
+    <icon>iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAO0lEQVR42mOQsY2jKWIYtWDUglELsFlwLdaXSDRiLRhNRQQt+E8BGCEWjMhIHmkWjObk0Zw8Wh9QGwEABSKB+btQT5MAAAAASUVORK5CYII=</icon>
+    <permissions>
+      <permission>full data</permission>
+    </permissions>
+  </dashboard-extension>
+  <resources>
+    <resource id="name">
+      <text locale="en_US">AI Alert Formatter</text>
+    </resource>
+  </resources>
+</manifest>
